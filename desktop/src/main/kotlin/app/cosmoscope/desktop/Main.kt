@@ -110,7 +110,7 @@ private class SkyPanel : JPanel() {
     private fun request(plan: TilePlan, s: HipsSurvey) {
         val now = System.currentTimeMillis()
         for (key in plan.requestsWithin(80)) {
-            if (key in tiles || (failedAt[key]?.let { now - it < 15_000 } == true) || !inFlight.add(key)) continue
+            if (tiles.containsKey(key) || (failedAt[key]?.let { now - it < 15_000 } == true) || !inFlight.add(key)) continue
             pool.execute {
                 try {
                     val diskKey = TileDiskKeys.tile(s, key)

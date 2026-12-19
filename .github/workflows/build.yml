@@ -95,9 +95,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # --- Tests and compile check (every run) ------------------------------------------------------------------
-     #  - name: Unit tests and compile check
-       # if: env.BUILD_RELEASE != 'true'
-        # run: ./gradlew :core:test :desktop:test :app:compileDebugKotlin
+       - name: Unit tests and compile check
+        if: env.BUILD_RELEASE != 'true'
+         run: ./gradlew :core:test :desktop:test :app:compileDebugKotlin
 
       # --- Signed release APK (tags and manual runs) ------------------------------------------------------------
       - name: Decode signing keystore

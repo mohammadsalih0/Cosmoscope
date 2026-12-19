@@ -63,8 +63,9 @@ object DjangoplicityPages {
     /** Size in bytes written after a download label, e.g. "Large JPEG ... 2.4 MB". Null when not found. */
     private fun sizeOf(html: String, label: String): Long? {
         val i = html.indexOf(label); if (i < 0) return null
-        val m = Regex("""([\d.]+)\s*(KB|MB|GB)""").find(html.substring(i, minOf(html.length, i + 400))) ?: return null
-        val v = m.groupValues[1].toDoubleOrNull() ?: return null
+        // The pages put a non-breaking space between number and unit ("2.4\u00A0MB"); Java's \s does not match it.
+        val m = Regex("""([\d.,]+)(?:[\s\u00A0]|&nbsp;)*(KB|MB|GB)""").find(html.substring(i, minOf(html.length, i + 400))) ?: return null
+        val v = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
         val unit = when (m.groupValues[2]) { "KB" -> 1_000.0; "MB" -> 1_000_000.0; else -> 1_000_000_000.0 }
         return (v * unit).toLong()
     }

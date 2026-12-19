@@ -54,14 +54,14 @@ object SunMoon {
         return toJ2000(sunTrueLongitude(t) - 0.00569, 0.0, t)
     }
 
-    /** Moon's ecliptic longitude and latitude of date, degrees (low precision). */
+    /** Moon's ecliptic longitude (0 to 360) and latitude of date, degrees (low precision). */
     internal fun moonEclipticOfDate(jd: Double): Pair<Double, Double> {
         val t = (jd - 2_451_545.0) / 36_525.0
         fun s(a: Double, b: Double) = sin((a + b * t) * D2R)
         val lon = 218.32 + 481267.881 * t + 6.29 * s(135.0, 477198.87) - 1.27 * s(259.3, -413335.36) +
             0.66 * s(235.7, 890534.22) + 0.21 * s(269.9, 954397.74) - 0.19 * s(357.5, 35999.05) - 0.11 * s(186.5, 966404.03)
         val lat = 5.13 * s(93.3, 483202.02) + 0.28 * s(228.2, 960400.89) - 0.28 * s(318.3, 6003.15) - 0.17 * s(217.6, -407332.21)
-        return lon to lat
+        return (((lon % 360.0) + 360.0) % 360.0) to lat
     }
 
     internal fun moonEquatorial(jd: Double): Pair<Double, Double> {
