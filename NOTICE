@@ -1,0 +1,43 @@
+Cosmoscope
+Copyright 2026 Mohammad Salih
+https://github.com/mohammadsalih0/Cosmoscope
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+The licence applies to Cosmoscope's own source code. The third-party data and
+services below are NOT covered by it and keep their own terms.
+
+Object catalogue
+  OpenNGC by Mattia Verga, https://github.com/mattiaverga/OpenNGC
+  Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  Shipped as separate data files (app/src/main/assets/catalog/) and kept
+  unmodified apart from conversion for in-app search. These files remain under
+  CC BY-SA 4.0. OpenNGC's own sources include NED, HyperLeda and SIMBAD.
+
+Constellation lines
+  celestial_data, https://github.com/dieghernan/celestial_data
+  Copyright (c) 2023, Olaf Frohn & Diego Hernangomez. BSD 3-Clause License.
+  Derived from d3-celestial, https://github.com/ofrohn/d3-celestial
+  Copyright (c) 2015, Olaf Frohn. BSD 3-Clause License.
+  Shipped as a separate data file (app/src/main/assets/constellations/).
+  The full licence texts are in app/src/main/assets/licenses/
+  celestial_data-BSD-3-Clause.txt and are shown in the app under
+  More > Credits & licenses.
+
+Sky imagery (streamed, not bundled)
+  HiPS surveys from ESA, STScI/MAST, CSIRO, China-VO and CDS (Strasbourg).
+  Each survey's credit and licence are read from the survey itself and shown
+  in the app under More > Credits & licenses (for example, DSS2 colour is
+  distributed under ODbL-1.0).
+
+Gallery pictures (streamed, not bundled)
+  NASA Image and Video Library, ESA/Hubble and ESA/Webb. Credit lines are
+  shown as the sources record them; items with third-party or missing credit
+  are flagged as not cleared for reuse or export.
+
+Name resolution (online, on request)
+  CDS Sesame (SIMBAD, NED) through public mirrors.
+
+Software libraries
+  Cosmoscope uses Kotlin, Jetpack Compose, Material 3, kotlinx-serialization
+  and Haze (https://github.com/chrisbanes/haze), which are distributed under
+  the Apache License 2.0 by their respective authors.

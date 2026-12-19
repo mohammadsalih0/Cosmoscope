@@ -1,0 +1,136 @@
+# Local machine and secrets: never commit these
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Build output
+/build/
+/app/build/
+.gradle/
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Stray archives
+*.zip
+ 
+###################
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.env
+.env.*
+*.key
+*.keystore
+*.jks
+*.p12
+*.pem
+key.properties
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+/dist/
+*.aab
+*.apk
+*.AppImage
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Widget Preview related
+.widget_preview/
+
+# Built application files
+*.apk
+*.aar
+*.bundle
+*.apks
+
+# Generated files
+/bin/
+/gen/
+/out/
+
+# Gradle related
+.gradle/
+**/ .gradle/
+build/
+**/build/
+
+# Releases
+releases/
+**/releases/
+
+# Local configuration file (sdk.dir, etc.)
+local.properties
+
+# IntelliJ/Android Studio project files
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Captures
+/captures/
+
+# Keystore files (Never commit release signing keys!)
+*.jks
+*.keystore
+
+# External native build output
+.cxx/
+/.cxx/
+
+cicd.md
+dis.md
+components.md
+*.md

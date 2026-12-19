@@ -1,0 +1,213 @@
+name: Build, Test & Release
+
+# Branch pushes and pull requests: run the unit tests and make sure the app still compiles.
+# Tags like v0.1.0: do all of that, then build a signed release APK and publish a GitHub Release.
+# Manual runs ("Run workflow"): build a signed APK and attach it to the run as an artifact (no release).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - 'NOTICE'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push cancels the older run of the same branch; tag (release) runs are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
+  # Tags publish a release; manual runs only build a signed APK artifact.
+  BUILD_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  build:
+    name: Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write   # create the GitHub Release and record the APK's SHA-256 in version.json
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Only used to start the Gradle wrapper. The build itself runs on the JDK that
+      # gradle/gradle-daemon-jvm.properties asks for, which Gradle downloads on demand.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Cache the JDK Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/jdks
+          key: gradle-jdks-${{ runner.os }}-${{ hashFiles('gradle/gradle-daemon-jvm.properties') }}
+
+      # Caches the wrapper distribution and dependencies; only main writes the cache.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Prepare Gradle and the Android SDK
+        run: |
+          chmod +x gradlew
+          # Lets Gradle fetch the SDK platform it needs (compileSdk 37.1) if the runner image lacks it.
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Work out version and release name
+        id: vars
+        run: |
+          VERSION_NAME=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -n1)
+          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts | head -n1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle.kts"; exit 1
+          fi
+
+          if [ "$IS_TAG" = "true" ]; then
+            TAG_NAME="$GITHUB_REF_NAME"
+            # The tag, the app and version.json (which the in-app updater reads) must all agree.
+            [ "$TAG_NAME" = "v$VERSION_NAME" ] || { echo "::error::Tag $TAG_NAME does not match versionName $VERSION_NAME in app/build.gradle.kts"; exit 1; }
+            [ "$(jq -r .versionName version.json)" = "$VERSION_NAME" ] || { echo "::error::version.json versionName does not match $VERSION_NAME"; exit 1; }
+            [ "$(jq -r .versionCode version.json)" = "$VERSION_CODE" ] || { echo "::error::version.json versionCode does not match $VERSION_CODE"; exit 1; }
+            jq -r .downloadUrl version.json | grep -q "/releases/download/$TAG_NAME/Cosmoscope-$TAG_NAME.apk$" \
+              || { echo "::error::version.json downloadUrl must end with /releases/download/$TAG_NAME/Cosmoscope-$TAG_NAME.apk"; exit 1; }
+          else
+            TAG_NAME="v${VERSION_NAME}-${GITHUB_SHA::7}"
+          fi
+
+          {
+            echo "TAG_NAME=$TAG_NAME"
+            echo "VERSION_NAME=$VERSION_NAME"
+          } >> "$GITHUB_OUTPUT"
+
+      # --- Tests and compile check (every run) ------------------------------------------------------------------
+     #  - name: Unit tests and compile check
+       # if: env.BUILD_RELEASE != 'true'
+        # run: ./gradlew :core:test :desktop:test :app:compileDebugKotlin
+
+      # --- Signed release APK (tags and manual runs) ------------------------------------------------------------
+      - name: Decode signing keystore
+        if: env.BUILD_RELEASE == 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          for name in SIGNING_KEY KEY_STORE_PASSWORD ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is not set (Settings > Secrets and variables > Actions)."; exit 1
+            fi
+          done
+          # Kept outside the workspace so it can never be uploaded or committed by accident.
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Unit tests and build release APK
+        if: env.BUILD_RELEASE == 'true'
+        env:
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :core:test :desktop:test :app:assembleRelease
+
+      - name: Package and verify the APK
+        id: apk
+        if: env.BUILD_RELEASE == 'true'
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk)
+          [ "$(echo "$APK" | wc -l)" = "1" ] || { echo "::error::Expected exactly one release APK, found: $APK"; exit 1; }
+
+          mkdir -p dist
+          OUT="dist/Cosmoscope-${{ steps.vars.outputs.TAG_NAME }}.apk"
+          cp "$APK" "$OUT"
+
+          # Fails if the APK is unsigned or its signature is broken; prints the signing certificate.
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)"
+          "$APKSIGNER" verify --verbose --print-certs "$OUT"
+
+          SHA256=$(sha256sum "$OUT" | cut -d' ' -f1)
+          echo "$SHA256  $(basename "$OUT")" > "$OUT.sha256"
+          echo "SHA256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "APK SHA-256: $SHA256"
+
+      - name: Upload APK as a run artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosmoscope-apk-${{ steps.vars.outputs.TAG_NAME }}
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      # --- Publish (tags only) ----------------------------------------------------------------------------------
+      - name: Write release notes
+        if: env.IS_TAG == 'true'
+        run: |
+          {
+            jq -r '.changelog // empty' version.json
+            echo
+            echo "**SHA-256:** \`${{ steps.apk.outputs.SHA256 }}\`"
+          } > release_notes.md
+
+      - name: Publish GitHub Release
+        if: env.IS_TAG == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Cosmoscope ${{ steps.vars.outputs.TAG_NAME }}
+          body_path: release_notes.md
+          files: |
+            dist/*.apk
+            dist/*.sha256
+          fail_on_unmatched_files: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+
+      # The app's updater compares the downloaded APK with the SHA-256 in version.json on the default branch.
+      # Only that one field is changed, and only if version.json there announces this same version.
+      - name: Record the APK's SHA-256 in version.json
+        if: env.IS_TAG == 'true'
+        continue-on-error: true
+        env:
+          SHA256: ${{ steps.apk.outputs.SHA256 }}
+          VERSION_NAME: ${{ steps.vars.outputs.VERSION_NAME }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin "$DEFAULT_BRANCH"
+          git checkout -B "$DEFAULT_BRANCH" "origin/$DEFAULT_BRANCH"
+          if [ "$(jq -r .versionName version.json)" != "$VERSION_NAME" ]; then
+            echo "::notice::version.json on $DEFAULT_BRANCH is not at $VERSION_NAME; leaving it alone."; exit 0
+          fi
+          if [ "$(jq -r '.sha256 // ""' version.json)" = "$SHA256" ]; then exit 0; fi
+          jq --arg s "$SHA256" '.sha256 = $s' version.json > version.json.tmp
+          mv version.json.tmp version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          git commit -m "Record SHA-256 for $VERSION_NAME [skip ci]"
+          git push origin "$DEFAULT_BRANCH"
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

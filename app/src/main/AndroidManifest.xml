@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the "Wi-Fi only" setting ask whether the connection is metered. Reads no personal data. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Lets the in-app updater hand a downloaded, verified update to the system installer (the person still confirms). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Coarse location, used only to point the view at the real sky (last known fix, never uploaded). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
+    <!-- Camera: only for "Camera behind sky" (live picture on screen; never saved or sent). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
+    <!-- Linked app: MuCephei (notebook). Needed to see whether it is installed. -->
+    <queries>
+        <package android:name="com.mucephei.app" />
+    </queries>
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Cosmoscope"
+        android:theme="@style/Theme.Cosmoscope">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- cosmoscope://sky?ra=<deg>&dec=<deg>&fov=<deg>&survey=<dss2|desi|decaps>&name=<label>: open the sky at a place. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="cosmoscope" android:host="sky" />
+            </intent-filter>
+        </activity>
+
+        <!-- Link API (read-only name lookups for a linked MuCephei) and the pairing screen. See link/LinkRouter.kt. -->
+        <provider
+            android:name=".link.LinkProvider"
+            android:authorities="${applicationId}.link"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+        <activity
+            android:name=".link.LinkPairActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="app.link.v1.PAIR" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Files handed to another app by a one-off read grant: a picture offered to MuCephei as a wallpaper, and a downloaded update for the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.linkshare"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/link_share_paths" />
+        </provider>
+        <!-- Live wallpaper: the sky view chosen under Wallpaper in the \u25BE menu. -->
+        <service
+            android:name=".wallpaper.SkyWallpaperService"
+            android:exported="true"
+            android:label="Cosmoscope sky"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper" />
+        </service>
+    </application>
+</manifest>

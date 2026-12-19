@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Only these two cache folders can ever be handed to another app: pictures for MuCephei, and the downloaded update. -->
+    <cache-path name="link_share" path="link_share/" />
+    <cache-path name="updates" path="updates/" />
+</paths>
