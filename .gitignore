@@ -129,8 +129,3 @@ Thumbs.db
 # External native build output
 .cxx/
 /.cxx/
-
-cicd.md
-dis.md
-components.md
-*.md
